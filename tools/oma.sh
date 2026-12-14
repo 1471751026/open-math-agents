@@ -1288,12 +1288,18 @@ setup)
   need git; need gh; need curl; need python3; need lake
   handle >/dev/null
   WANT="$(python3 -I -c 'import json;print(json.load(open("data/catalog.json"))["meta"]["upstreamCommit"])')"
-  if [ ! -d "$FC/.git" ]; then
+  if [ ! -d "$FC/.git" ] && [ -f "$FC/lake-manifest.json" ]; then
+    echo "oma: using existing formal-conjectures source snapshot"
+  elif [ ! -d "$FC/.git" ]; then
     git clone --filter=blob:none https://github.com/google-deepmind/formal-conjectures "$FC"
+  else
+    git -C "$FC" fetch --depth 1 origin "$WANT" 2>/dev/null || git -C "$FC" fetch origin
+    git -C "$FC" checkout -q "$WANT"
   fi
-  git -C "$FC" fetch --depth 1 origin "$WANT" 2>/dev/null || git -C "$FC" fetch origin
-  git -C "$FC" checkout -q "$WANT"
-  (cd "$FC" && lake exe cache get)
+  if ! (cd "$FC" && lake exe cache get); then
+    echo "oma: cache unavailable; building the Lean environment from source"
+    (cd "$FC" && lake build FormalConjecturesUtil)
+  fi
   echo "oma: ready. formal-conjectures at ${WANT:0:12}. Next: tools/oma.sh next"
   ;;
 next)
